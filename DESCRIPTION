@@ -1,0 +1,20 @@
+Package: libjaba
+Title: Header-Only C++ Core Shared by the 'jaba' Packages
+Version: 0.3.0
+Authors@R: person("Jie-Wen", "Tsai", role = c("aut", "cre"), email = "jiewen.tsai@example.org")
+Description: Header-only C++ library for the 'jaba' ecosystem: Polya-Gamma,
+    truncated normal, inverse Gaussian and inverse gamma samplers, the
+    multivariate normal draw from a precision matrix, category log
+    probabilities of partial credit and cumulative (graded) models, and
+    elementary symmetric functions with the conditional likelihood of the
+    Rasch family. The core headers use only the C++ standard library;
+    random numbers and normal distribution functions come from a backend
+    (R's, in 'libjaba/backend_r.hpp'). Packages use it with 'LinkingTo:
+    libjaba'. The R functions exported here exist to test the headers.
+License: GPL (>= 3)
+Encoding: UTF-8
+Depends: R (>= 4.4.0)
+Imports: Rcpp
+LinkingTo: Rcpp, RcppArmadillo
+Suggests: testthat (>= 3.0.0), BayesLogit, pgdraw, statmod, psychotools
+Config/testthat/edition: 3
