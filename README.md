@@ -57,4 +57,4 @@ libjaba 是自由軟體，以 GNU General Public License 第 3 版或之後的�
 libjaba 有兩處改寫自別人的程式，授權都相容，聲明在 [inst/COPYRIGHTS](inst/COPYRIGHTS)。
 
 - `math_pure.hpp` 的 pnorm 與 qnorm 移植自 R 的 nmath（R Core Team、Ross Ihaka，GPL 第 2 版以上）。演算法是 Cody（1969）與 Wichura（1988）的 AS 241。
-- `rng.hpp` 的 Pólya–Gamma 抽樣器，步驟跟 BayesLogit 的實作相同（Polson、Scott、Windle，GPL 第 3 版以上）。方法出自 Polson, Scott & Windle（2013）。
+- `rng.hpp` 的 Pólya–Gamma 抽樣器譯自 Julia 套件 PolyaGammaSamplers.jl（Iván Gutiérrez 與貢獻者，MIT）。那個套件的寫法又跟著 BayesLogit（Polson、Scott、Windle，GPL 第 3 版以上）。方法出自 Polson, Scott & Windle（2013）。
