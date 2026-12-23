@@ -28,6 +28,7 @@ inline double pg_coef(int n, double x) {
 // 提議分配裡指數那一塊的機率
 template <class B>
 double pg_mass_exp(double z) {
+  if (z > 1e150) return 1.0;
   double fz = 0.125 * pi * pi + 0.5 * z * z;
   double b = std::sqrt(1.0 / pg_t) * (pg_t * z - 1.0);
   double a = -std::sqrt(1.0 / pg_t) * (pg_t * z + 1.0);
@@ -70,6 +71,8 @@ double rpg1(double z) {
                             "discrimination, a variance going to 0 or a person value running off); check the data "
                             "(items without variation, extreme times) or simplify the model");
   z = std::fabs(z) * 0.5;
+  if (!std::isfinite(z)) throw std::domain_error("rpg1: z must be finite");
+  if (z > 1e12) return 0.25 / z;
   double fz = 0.125 * detail::pi * detail::pi + 0.5 * z * z;
   const double mass_exp = detail::pg_mass_exp<B>(z);  // 拒絕迴圈裡不變，先算一次
   for (int tries = 0; tries < 100000; ++tries) {
@@ -113,7 +116,9 @@ double rtnorm(double mu, double sd, double lo, double hi) {
 template <class B>
 double rinvgauss(double mu, double lambda) {
   double y = B::norm(); y *= y;
+  if (y == 0.0) return mu;
   double z = mu * y / lambda;
+  if (z > 1e150) return lambda / y;
   double x = mu / (1.0 + 0.5 * z + std::sqrt(z + 0.25 * z * z));
   return (B::unif() <= mu / (mu + x)) ? x : mu * mu / x;
 }

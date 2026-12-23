@@ -78,10 +78,22 @@ inline double lpmf_bernoulli_probit(double x, double eta) {
   return B::pnorm(x > 0.5 ? eta : -eta, true, true);
 }
 
-// probit 擴充變數的條件平均 E[z | y, eta]（截斷常態平均）
+// probit 上尾 Mills 比減去 m：r(m) - m = phi(m) / Phi(-m) - m > 0（m >= 8 用 Laplace 連分數，無相消與溢位）
+inline double probit_tail_delta(double m) {
+  if (!std::isfinite(m)) return 0.0;
+  double acc = 0.0;
+  for (int k = 16; k >= 1; --k) acc = (double) k / (m + acc);
+  return acc;
+}
+
+// probit 擴充變數的條件平均 E[z | y, eta]（截斷常態平均，極端反向尾端保持嚴格正負號且不產生 NaN）
 template <class B>
 inline double probit_latent_mean(double y, double eta) {
-  if (y > 0.5) return eta + std::exp(B::dnorm(eta, true) - B::pnorm(eta, true, true));
+  if (y > 0.5) {
+    if (eta < -8.0) return probit_tail_delta(-eta);
+    return eta + std::exp(B::dnorm(eta, true) - B::pnorm(eta, true, true));
+  }
+  if (eta > 8.0) return -probit_tail_delta(eta);
   return eta - std::exp(B::dnorm(eta, true) - B::pnorm(-eta, true, true));
 }
 
@@ -105,7 +117,9 @@ inline double log_ndtr_diff(double a, double b) {
     lo = -b;
   }
   const double lh = B::pnorm(hi, true, true), ll = B::pnorm(lo, true, true);
-  return lh + log1mexp(ll - lh);
+  if (!std::isfinite(lh)) return neg_inf;
+  const double diff = ll - lh;
+  return diff >= 0.0 ? neg_inf : lh + log1mexp(diff);
 }
 
 // 截斷於 [lo, hi] 的常態
