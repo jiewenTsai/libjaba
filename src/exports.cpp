@@ -87,6 +87,46 @@ double lj_cml_loglik(Rcpp::NumericMatrix delta, Rcpp::NumericMatrix m, Rcpp::Lis
   return out;
 }
 
+// Rasch 家族條件概似的值、分數與條件資訊矩陣（前向／反向多項式加溢位守衛）
+// [[Rcpp::export]]
+Rcpp::List lj_cml_score(Rcpp::NumericMatrix delta, Rcpp::NumericMatrix m, Rcpp::List patterns, Rcpp::List counts, bool hess) {
+  const int J = delta.nrow(), L = delta.ncol(), K = L + 1;
+  std::vector<double> tau(static_cast<std::size_t>(J * K), 0.0);
+  double value = 0.0;
+  Rcpp::NumericMatrix grad(J, L);
+  for (int i = 0; i < J; ++i) {
+    for (int l = 0; l < L; ++l) {
+      tau[i * K + l + 1] = tau[i * K + l] + delta(i, l);
+      value -= delta(i, l) * m(i, l);
+      grad(i, l) = -m(i, l);
+    }
+  }
+  arma::mat info(hess ? J * L : 0, hess ? J * L : 0, arma::fill::zeros);
+  bool ok = true;
+  libjaba::EsfPatternOut o;
+  for (R_xlen_t g = 0; g < patterns.size(); ++g) {
+    libjaba::EsfPattern pat;
+    pat.items = Rcpp::as<std::vector<int>>(patterns[g]);
+    pat.n = Rcpp::as<std::vector<double>>(counts[g]);
+    libjaba::esf_pattern_score(pat, tau.data(), L, hess, o);
+    if (!o.ok) {
+      ok = false;
+      break;
+    }
+    const std::size_t P = pat.items.size() * static_cast<std::size_t>(L);
+    value += o.value;
+    for (std::size_t a = 0; a < P; ++a) grad(pat.items[a / L], a % L) += o.grad[a];
+    if (hess) {
+      for (std::size_t a = 0; a < P; ++a) {
+        double* col = info.colptr(pat.items[a / L] + (a % L) * J);
+        for (std::size_t b = 0; b < P; ++b) col[pat.items[b / L] + (b % L) * J] += o.info[a * P + b];
+      }
+    }
+  }
+  return Rcpp::List::create(Rcpp::Named("ok") = ok, Rcpp::Named("value") = value,
+                            Rcpp::Named("grad") = grad, Rcpp::Named("info") = info);
+}
+
 // 對數密度，逐元素；a、b、c 是分配的參數（不用的給 0），長度和 x 相同或 1
 // [[Rcpp::export]]
 Rcpp::NumericVector lj_lpdf(std::string dist, Rcpp::NumericVector x, Rcpp::NumericVector a,

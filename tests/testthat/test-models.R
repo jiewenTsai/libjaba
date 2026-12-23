@@ -45,3 +45,33 @@ test_that("conditional likelihood equals psychotools::raschmodel()", {
   counts <- list(as.numeric(tabulate(rowSums(X) + 1, 6)))
   expect_equal(lj_cml_loglik(delta, m, list(0:4), counts), as.numeric(logLik(fit)), tolerance = 1e-10)
 })
+
+test_that("esf_pattern_score matches lj_cml_loglik finite differences and flags extreme overflow cleanly", {
+  set.seed(19)
+  J <- 4L
+  L <- 3L
+  D <- matrix(rnorm(J * L, 0, 1.1), J, L)
+  pats <- list(0:3, c(0L, 2L, 3L), c(1L, 3L))
+  cn <- lapply(pats, \(p) as.numeric(rpois(length(p) * L + 1L, 7)))
+  m <- matrix(as.numeric(rpois(J * L, 20)), J, L)
+  sc <- lj_cml_score(D, m, pats, cn, TRUE)
+  expect_true(sc$ok)
+  expect_equal(sc$value, lj_cml_loglik(D, m, pats, cn), tolerance = 1e-10)
+  eps <- 1e-5
+  num_g <- vapply(seq_len(J * L), \(k) {
+    Dp <- Dm <- D; Dp[k] <- D[k] + eps; Dm[k] <- D[k] - eps
+    (lj_cml_loglik(Dp, m, pats, cn) - lj_cml_loglik(Dm, m, pats, cn)) / (2 * eps)
+  }, numeric(1))
+  expect_equal(as.vector(sc$grad), num_g, tolerance = 1e-6)
+  num_info <- -vapply(seq_len(J * L), \(k) {
+    Dp <- Dm <- D; Dp[k] <- D[k] + eps; Dm[k] <- D[k] - eps
+    (as.vector(lj_cml_score(Dp, m, pats, cn, FALSE)$grad) -
+     as.vector(lj_cml_score(Dm, m, pats, cn, FALSE)$grad)) / (2 * eps)
+  }, numeric(J * L))
+  expect_equal(sc$info, num_info, tolerance = 1e-6)
+
+  # Extreme parameter spread returns ok = FALSE cleanly instead of Inf/NaN corruption
+  D_ext <- matrix(c(-900, 900, -900, 900), 4, 1)
+  sc_ext <- lj_cml_score(D_ext, matrix(10, 4, 1), list(0:3), list(c(0, 5, 5, 5, 0)), TRUE)
+  expect_false(sc_ext$ok)
+})

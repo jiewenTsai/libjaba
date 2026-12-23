@@ -116,6 +116,21 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// lj_cml_score
+Rcpp::List lj_cml_score(Rcpp::NumericMatrix delta, Rcpp::NumericMatrix m, Rcpp::List patterns, Rcpp::List counts, bool hess);
+RcppExport SEXP _libjaba_lj_cml_score(SEXP deltaSEXP, SEXP mSEXP, SEXP patternsSEXP, SEXP countsSEXP, SEXP hessSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type delta(deltaSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type m(mSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type patterns(patternsSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type counts(countsSEXP);
+    Rcpp::traits::input_parameter< bool >::type hess(hessSEXP);
+    rcpp_result_gen = Rcpp::wrap(lj_cml_score(delta, m, patterns, counts, hess));
+    return rcpp_result_gen;
+END_RCPP
+}
 // lj_lpdf
 Rcpp::NumericVector lj_lpdf(std::string dist, Rcpp::NumericVector x, Rcpp::NumericVector a, Rcpp::NumericVector b, Rcpp::NumericVector c);
 RcppExport SEXP _libjaba_lj_lpdf(SEXP distSEXP, SEXP xSEXP, SEXP aSEXP, SEXP bSEXP, SEXP cSEXP) {
@@ -253,6 +268,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_libjaba_lj_ordinal_logp", (DL_FUNC) &_libjaba_lj_ordinal_logp, 5},
     {"_libjaba_lj_log_esf", (DL_FUNC) &_libjaba_lj_log_esf, 1},
     {"_libjaba_lj_cml_loglik", (DL_FUNC) &_libjaba_lj_cml_loglik, 4},
+    {"_libjaba_lj_cml_score", (DL_FUNC) &_libjaba_lj_cml_score, 5},
     {"_libjaba_lj_lpdf", (DL_FUNC) &_libjaba_lj_lpdf, 5},
     {"_libjaba_lj_stream_draw", (DL_FUNC) &_libjaba_lj_stream_draw, 6},
     {"_libjaba_lj_pure", (DL_FUNC) &_libjaba_lj_pure, 4},

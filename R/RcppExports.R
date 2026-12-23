@@ -33,6 +33,10 @@ lj_cml_loglik <- function(delta, m, patterns, counts) {
     .Call(`_libjaba_lj_cml_loglik`, delta, m, patterns, counts)
 }
 
+lj_cml_score <- function(delta, m, patterns, counts, hess) {
+    .Call(`_libjaba_lj_cml_score`, delta, m, patterns, counts, hess)
+}
+
 lj_lpdf <- function(dist, x, a, b, c) {
     .Call(`_libjaba_lj_lpdf`, dist, x, a, b, c)
 }

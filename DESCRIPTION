@@ -1,6 +1,6 @@
 Package: libjaba
 Title: Header-Only C++ Core Shared by the 'jaba' Packages
-Version: 0.3.0
+Version: 0.4.0
 Authors@R: person("Jie-Wen", "Tsai", role = c("aut", "cre"), email = "jiewen.tsai@example.org")
 Description: Header-only C++ library for the 'jaba' ecosystem: Polya-Gamma,
     truncated normal, inverse Gaussian and inverse gamma samplers, the
