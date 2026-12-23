@@ -45,3 +45,7 @@ lj_pure <- function(what, x, lower, log_p) {
     .Call(`_libjaba_lj_pure`, what, x, lower, log_p)
 }
 
+lj_louis_quad_eval <- function(N, n_t, D, k, p_fix, family, log_det_sum, unit_ptr, lap_idx, lap_coef, y, y_const, X, Z, U, base_pt, psi_init, beta, s, mu_psi, log_sig_psi, log_sig_e = 0.0, need_grad = TRUE, need_pi = FALSE, inner_tol = 1e-9, max_iter = 50L, n_threads = 1L) {
+    .Call(`_libjaba_lj_louis_quad_eval`, N, n_t, D, k, p_fix, family, log_det_sum, unit_ptr, lap_idx, lap_coef, y, y_const, X, Z, U, base_pt, psi_init, beta, s, mu_psi, log_sig_psi, log_sig_e, need_grad, need_pi, inner_tol, max_iter, n_threads)
+}
+

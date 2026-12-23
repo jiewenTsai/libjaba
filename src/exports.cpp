@@ -4,6 +4,7 @@
 #include <libjaba.hpp>
 #include <libjaba/backend_r.hpp>
 #include <libjaba/mvn.hpp>
+#include <libjaba/louis_quad.hpp>
 
 using B = libjaba::RBackend;
 
@@ -145,6 +146,77 @@ Rcpp::NumericVector lj_pure(std::string what, Rcpp::NumericVector x, bool lower,
     else if (what == "plogis") out[i] = libjaba::PureMath::plogis(x[i], lower, log_p);
     else if (what == "dnorm") out[i] = libjaba::PureMath::dnorm(x[i], log_p);
     else Rcpp::stop("unknown");
+  }
+  return out;
+}
+
+// Streaming 多維求積 + Louis Hessian + 融合內層 Newton + 精確伴隨外層梯度
+// 所有陣列皆零拷貝傳入（unit_ptr 與 lap_idx 為 0 起算，X/Z 為 row-major，U/base_pt 為 unit-major）
+// [[Rcpp::export]]
+Rcpp::List lj_louis_quad_eval(int N, int n_t, int D, int k, int p_fix, int family,
+                              double log_det_sum,
+                              Rcpp::IntegerVector unit_ptr,
+                              Rcpp::IntegerVector lap_idx,
+                              Rcpp::NumericVector lap_coef,
+                              Rcpp::NumericVector y,
+                              Rcpp::NumericVector y_const,
+                              Rcpp::NumericVector X,
+                              Rcpp::NumericVector Z,
+                              Rcpp::NumericVector U,
+                              Rcpp::NumericVector base_pt,
+                              arma::vec psi_init,
+                              Rcpp::NumericVector beta,
+                              Rcpp::NumericVector s,
+                              double mu_psi,
+                              double log_sig_psi,
+                              double log_sig_e = 0.0,
+                              bool need_grad = true,
+                              bool need_pi = false,
+                              double inner_tol = 1e-9,
+                              int max_iter = 50,
+                              int n_threads = 1) {
+  libjaba::LouisQuadData dat;
+  dat.N = N;
+  dat.n_t = n_t;
+  dat.D = D;
+  dat.k = k;
+  dat.p_fix = p_fix;
+  dat.family = family;
+  dat.log_det_sum = log_det_sum;
+  dat.unit_ptr = unit_ptr.begin();
+  dat.lap_idx = lap_idx.begin();
+  dat.lap_coef = lap_coef.begin();
+  dat.y = y.begin();
+  dat.y_const = y_const.begin();
+  dat.X = X.begin();
+  dat.Z = Z.begin();
+  dat.U = U.begin();
+  dat.base_pt = base_pt.begin();
+
+  libjaba::LouisQuadResult res = libjaba::louis_quad_solve(
+    dat, psi_init, beta.begin(), s.begin(),
+    mu_psi, log_sig_psi, log_sig_e,
+    need_grad, need_pi, inner_tol, max_iter, n_threads
+  );
+
+  Rcpp::List out = Rcpp::List::create(
+    Rcpp::Named("ok") = res.ok,
+    Rcpp::Named("fn") = res.fn,
+    Rcpp::Named("j_val") = res.j_val,
+    Rcpp::Named("log_det_h") = res.log_det_h,
+    Rcpp::Named("g_max") = res.g_max,
+    Rcpp::Named("iters") = res.iters,
+    Rcpp::Named("psi") = Rcpp::NumericVector(res.psi.begin(), res.psi.end())
+  );
+  if (need_grad && res.ok) {
+    out["gr_beta"] = Rcpp::NumericVector(res.gr_beta.begin(), res.gr_beta.end());
+    out["gr_s"] = Rcpp::NumericVector(res.gr_s.begin(), res.gr_s.end());
+    out["gr_mu_psi"] = res.gr_mu_psi;
+    out["gr_log_sig_psi"] = res.gr_log_sig_psi;
+    if (family == 2) out["gr_log_sig_e"] = res.gr_log_sig_e;
+  }
+  if (need_pi && res.ok) {
+    out["pi"] = res.pi_mat;
   }
   return out;
 }
