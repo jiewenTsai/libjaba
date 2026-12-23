@@ -1,6 +1,10 @@
 // 隨機抽樣器。全部是以後端 B 為樣板參數的函數：B 提供 unif()、norm()、exp()、gamma(shape, scale)、
 // pnorm(x, lower, log_p)、qnorm(p, lower, log_p)。R 用 libjaba/backend_r.hpp 的 RBackend。
 // 演算法從 birtRcpp（jiewenTsai/birtRcpp, src/rng.cpp）搬來，經 jaba.cond 使用，未改動。
+//
+// Pólya–Gamma 抽樣器（pg_coef、pg_mass_exp、pg_tinvgauss、rpg1）的步驟跟 R 套件 BayesLogit 的實作相同
+// （src/PolyaGamma.h、PolyaGamma.cpp）：(C) Nicholas Polson, James Scott, Jesse Windle, 2012-2019，GPL 第 3 版以上。
+// libjaba 的改動（2026）：改成以亂數後端為樣板參數的函數，只做 PG(1, z)。聲明全文在 inst/COPYRIGHTS。
 #ifndef LIBJABA_RNG_HPP
 #define LIBJABA_RNG_HPP
 

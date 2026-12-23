@@ -1,0 +1,35 @@
+libjaba
+Copyright (C) 2026 Jie-Wen Tsai. GNU General Public License, version 3 or later (see LICENSE.md in the sources).
+
+libjaba includes code adapted from the following works.
+
+1. pnorm and qnorm (inst/include/libjaba/math_pure.hpp)
+
+   Ported from src/nmath/pnorm.c and src/nmath/qnorm.c of R, whose notices read:
+
+     pnorm.c
+     Mathlib : A C Library of Special Functions
+     Copyright (C) 2000-2024 The R Core Team
+     Copyright (C) 2003      The R Foundation
+     Copyright (C) 1998      Ross Ihaka
+
+     qnorm.c
+     Mathlib : A C Library of Special Functions
+     Copyright (C) 2000--2023 The R Core Team
+     Copyright (C) 1998       Ross Ihaka
+     based on AS 241 (C) 1988 Royal Statistical Society
+
+   R's Mathlib is under the GNU General Public License, version 2 or later; libjaba uses it under version 3 or
+   later. Changes made for libjaba (2026): rewritten as header-only C++ functions that do not call R, with the
+   mean and standard deviation fixed at 0 and 1. The algorithms are those of Cody (1969) and Wichura (1988).
+
+2. The Polya-Gamma sampler (pg_coef, pg_mass_exp, pg_tinvgauss and rpg1 in inst/include/libjaba/rng.hpp)
+
+   The steps follow the implementation in the R package BayesLogit (src/PolyaGamma.h, src/PolyaGamma.cpp):
+
+     (C) Nicholas Polson, James Scott, Jesse Windle, 2012-2019
+     BayesLogit is free software under the GNU General Public License, version 3 or later.
+
+   Changes made for libjaba (2026): rewritten as function templates over a random number backend, for PG(1, z) only.
+   Method: Polson, Scott and Windle (2013), Bayesian inference for logistic models using Polya-Gamma latent
+   variables, Journal of the American Statistical Association, 108, 1339-1349.

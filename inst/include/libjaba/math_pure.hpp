@@ -2,6 +2,12 @@
 // qnorm 是 R nmath/qnorm.c 的 Wichura（1988）AS241，兩者都照 R 的對數尺度處理移植（R 與 libjaba 都是 GPL）。
 // 數值和 R 的 pnorm()、qnorm() 相同到捨入誤差（tests/testthat/test-pure.R）。
 // Rmath 本身在實務上可以多緒呼叫，但 R 不保證；這個後端讓 worker 完全不依賴它。
+//
+// pnorm.c: Copyright (C) 2000-2024 The R Core Team, Copyright (C) 2003 The R Foundation, Copyright (C) 1998 Ross Ihaka.
+// qnorm.c: Copyright (C) 2000--2023 The R Core Team, Copyright (C) 1998 Ross Ihaka,
+//          based on AS 241 (C) 1988 Royal Statistical Society.
+// R 的 Mathlib 是 GPL 第 2 版以上，這裡照第 3 版以上使用。libjaba 的改動（2026）：改成不呼叫 R 的
+// 標頭函數，平均數與標準差固定為 0 與 1。這個檔其餘的部分是 libjaba 的，Copyright (C) 2026 Jie-Wen Tsai。
 #ifndef LIBJABA_MATH_PURE_HPP
 #define LIBJABA_MATH_PURE_HPP
 
