@@ -162,8 +162,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // lj_louis_quad_eval
-Rcpp::List lj_louis_quad_eval(int N, int n_t, int D, int k, int p_fix, int family, double log_det_sum, Rcpp::IntegerVector unit_ptr, Rcpp::IntegerVector lap_idx, Rcpp::NumericVector lap_coef, Rcpp::NumericVector y, Rcpp::NumericVector y_const, Rcpp::NumericVector X, Rcpp::NumericVector Z, Rcpp::NumericVector U, Rcpp::NumericVector base_pt, arma::vec psi_init, Rcpp::NumericVector beta, Rcpp::NumericVector s, double mu_psi, double log_sig_psi, double log_sig_e, bool need_grad, bool need_pi, double inner_tol, int max_iter, int n_threads);
-RcppExport SEXP _libjaba_lj_louis_quad_eval(SEXP NSEXP, SEXP n_tSEXP, SEXP DSEXP, SEXP kSEXP, SEXP p_fixSEXP, SEXP familySEXP, SEXP log_det_sumSEXP, SEXP unit_ptrSEXP, SEXP lap_idxSEXP, SEXP lap_coefSEXP, SEXP ySEXP, SEXP y_constSEXP, SEXP XSEXP, SEXP ZSEXP, SEXP USEXP, SEXP base_ptSEXP, SEXP psi_initSEXP, SEXP betaSEXP, SEXP sSEXP, SEXP mu_psiSEXP, SEXP log_sig_psiSEXP, SEXP log_sig_eSEXP, SEXP need_gradSEXP, SEXP need_piSEXP, SEXP inner_tolSEXP, SEXP max_iterSEXP, SEXP n_threadsSEXP) {
+Rcpp::List lj_louis_quad_eval(int N, int n_t, int D, int k, int p_fix, int family, double log_det_sum, Rcpp::IntegerVector unit_ptr, Rcpp::IntegerVector lap_idx, Rcpp::NumericVector lap_coef, Rcpp::NumericVector y, Rcpp::NumericVector y_const, Rcpp::NumericVector X, Rcpp::NumericVector Z, Rcpp::NumericVector U, Rcpp::NumericVector base_pt, arma::vec psi_init, Rcpp::NumericVector beta, Rcpp::NumericVector s, Rcpp::NumericVector mu_psi, Rcpp::NumericVector log_sig_psi, double log_sig_e, bool need_grad, bool need_pi, double inner_tol, int max_iter, int n_threads, Rcpp::Nullable<Rcpp::NumericVector> offset);
+RcppExport SEXP _libjaba_lj_louis_quad_eval(SEXP NSEXP, SEXP n_tSEXP, SEXP DSEXP, SEXP kSEXP, SEXP p_fixSEXP, SEXP familySEXP, SEXP log_det_sumSEXP, SEXP unit_ptrSEXP, SEXP lap_idxSEXP, SEXP lap_coefSEXP, SEXP ySEXP, SEXP y_constSEXP, SEXP XSEXP, SEXP ZSEXP, SEXP USEXP, SEXP base_ptSEXP, SEXP psi_initSEXP, SEXP betaSEXP, SEXP sSEXP, SEXP mu_psiSEXP, SEXP log_sig_psiSEXP, SEXP log_sig_eSEXP, SEXP need_gradSEXP, SEXP need_piSEXP, SEXP inner_tolSEXP, SEXP max_iterSEXP, SEXP n_threadsSEXP, SEXP offsetSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -186,15 +186,16 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< arma::vec >::type psi_init(psi_initSEXP);
     Rcpp::traits::input_parameter< Rcpp::NumericVector >::type beta(betaSEXP);
     Rcpp::traits::input_parameter< Rcpp::NumericVector >::type s(sSEXP);
-    Rcpp::traits::input_parameter< double >::type mu_psi(mu_psiSEXP);
-    Rcpp::traits::input_parameter< double >::type log_sig_psi(log_sig_psiSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type mu_psi(mu_psiSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type log_sig_psi(log_sig_psiSEXP);
     Rcpp::traits::input_parameter< double >::type log_sig_e(log_sig_eSEXP);
     Rcpp::traits::input_parameter< bool >::type need_grad(need_gradSEXP);
     Rcpp::traits::input_parameter< bool >::type need_pi(need_piSEXP);
     Rcpp::traits::input_parameter< double >::type inner_tol(inner_tolSEXP);
     Rcpp::traits::input_parameter< int >::type max_iter(max_iterSEXP);
     Rcpp::traits::input_parameter< int >::type n_threads(n_threadsSEXP);
-    rcpp_result_gen = Rcpp::wrap(lj_louis_quad_eval(N, n_t, D, k, p_fix, family, log_det_sum, unit_ptr, lap_idx, lap_coef, y, y_const, X, Z, U, base_pt, psi_init, beta, s, mu_psi, log_sig_psi, log_sig_e, need_grad, need_pi, inner_tol, max_iter, n_threads));
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type offset(offsetSEXP);
+    rcpp_result_gen = Rcpp::wrap(lj_louis_quad_eval(N, n_t, D, k, p_fix, family, log_det_sum, unit_ptr, lap_idx, lap_coef, y, y_const, X, Z, U, base_pt, psi_init, beta, s, mu_psi, log_sig_psi, log_sig_e, need_grad, need_pi, inner_tol, max_iter, n_threads, offset));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -211,7 +212,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_libjaba_lj_lpdf", (DL_FUNC) &_libjaba_lj_lpdf, 5},
     {"_libjaba_lj_stream_draw", (DL_FUNC) &_libjaba_lj_stream_draw, 6},
     {"_libjaba_lj_pure", (DL_FUNC) &_libjaba_lj_pure, 4},
-    {"_libjaba_lj_louis_quad_eval", (DL_FUNC) &_libjaba_lj_louis_quad_eval, 27},
+    {"_libjaba_lj_louis_quad_eval", (DL_FUNC) &_libjaba_lj_louis_quad_eval, 28},
     {NULL, NULL, 0}
 };
 

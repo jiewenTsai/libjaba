@@ -31,6 +31,7 @@ struct LouisQuadData {
   const double* lap_coef;  // M（例如 -b[item] 為 -1.0）
   const double* y;         // M
   const double* y_const;   // M（例如 Poisson 的 -lgamma(y + 1)，已預先算好）
+  const double* offset;    // M（常數線性偏移，無則全 0）
   const double* X;         // M * p_fix（row-major: X[r * p_fix + m]）
   const double* Z;         // M * D（row-major: Z[r * D + d]）
 
@@ -48,12 +49,12 @@ struct LouisQuadResult {
   int iters = 0;
   arma::vec psi;
   arma::mat H;
-  arma::vec gr_beta;         // p_fix
-  arma::vec gr_s;            // D（對自然尺度 s_d 的導數；若用 log(s_d) 則再乘 s_d）
-  double gr_mu_psi = 0.0;    // 對 psi 先驗平均的導數
-  double gr_log_sig_psi = 0.0;  // 對 log(sigma_psi) 的導數
-  double gr_log_sig_e = 0.0;    // family == 2 時對 log(sigma_e) 的導數
-  arma::mat pi_mat;          // 若 need_pi == true，回傳 N x n_t 後驗權重供動差置中
+  arma::vec gr_beta;           // p_fix
+  arma::vec gr_s;              // D（對自然尺度 s_d 的導數；若用 log(s_d) 則再乘 s_d）
+  arma::vec gr_mu_psi;         // k（逐元素對 psi 先驗平均的導數）
+  arma::vec gr_log_sig_psi;    // k（逐元素對 log(sigma_psi) 的導數）
+  double gr_log_sig_e = 0.0;   // family == 2 時對 log(sigma_e) 的導數
+  arma::mat pi_mat;            // 若 need_pi == true，回傳 N x n_t 後驗權重供動差置中
 };
 
 namespace detail {
@@ -151,9 +152,11 @@ inline void louis_eval_inner_range(const LouisQuadData& dat, int p_beg, int p_en
     const double* U_p = dat.U + static_cast<std::size_t>(p) * D * n_t;
 
     for (int r = r0; r < r1; ++r) {
-      double eta_base = 0.0;
-      const double* xr = dat.X + static_cast<std::size_t>(r) * p_fix;
-      for (int m = 0; m < p_fix; ++m) eta_base += xr[m] * beta[m];
+      double eta_base = dat.offset[r];
+      if (p_fix > 0) {
+        const double* xr = dat.X + static_cast<std::size_t>(r) * p_fix;
+        for (int m = 0; m < p_fix; ++m) eta_base += xr[m] * beta[m];
+      }
       const int j = dat.lap_idx[r];
       const double cr = dat.lap_coef[r];
       if (j >= 0) eta_base += cr * psi[j];
@@ -247,25 +250,26 @@ inline void louis_eval_inner_range(const LouisQuadData& dat, int p_beg, int p_en
 // 計算單一 psi 下的 (J, g_psi, 可選 H_psi, 可選 pi_mat)，支援純 C++17 多執行緒分段平行
 inline double louis_eval_inner(const LouisQuadData& dat, const arma::vec& psi,
                                const double* beta, const double* s,
-                               double mu_psi, double log_sig_psi, double log_sig_e,
+                               const double* mu_psi, const double* log_sig_psi, double log_sig_e,
                                bool need_h, bool need_pi, int n_threads,
                                arma::vec& g_psi, arma::mat& H_psi, arma::mat& pi_out) {
   const int N = dat.N;
   const int k = dat.k;
   const int fam = dat.family;
 
-  const double sig_psi = std::exp(log_sig_psi);
-  const double inv_var_psi = 1.0 / (sig_psi * sig_psi);
   const double sig_e = fam == 2 ? std::exp(log_sig_e) : 1.0;
   const double inv_var_e = fam == 2 ? 1.0 / (sig_e * sig_e) : 1.0;
 
   double neg_o = 0.0;
   g_psi.zeros(k);
-  const double c_norm = 0.91893853320467274178 + log_sig_psi;
+  std::vector<double> inv_var_psi(k);
   for (int j = 0; j < k; ++j) {
-    const double diff = psi[j] - mu_psi;
-    neg_o += 0.5 * diff * diff * inv_var_psi + c_norm;
-    g_psi[j] = diff * inv_var_psi;
+    const double sp = std::exp(log_sig_psi[j]);
+    const double iv = 1.0 / (sp * sp);
+    inv_var_psi[j] = iv;
+    const double diff = psi[j] - mu_psi[j];
+    neg_o += 0.5 * diff * diff * iv + 0.91893853320467274178 + log_sig_psi[j];
+    g_psi[j] = diff * iv;
   }
   if (need_pi) pi_out.set_size(N, dat.n_t);
 
@@ -308,7 +312,7 @@ inline double louis_eval_inner(const LouisQuadData& dat, const arma::vec& psi,
     }
   }
   if (need_h) {
-    for (int j = 0; j < k; ++j) H_psi(j, j) += (-b_diag[j] + inv_var_psi);
+    for (int j = 0; j < k; ++j) H_psi(j, j) += (-b_diag[j] + inv_var_psi[j]);
     H_psi = 0.5 * (H_psi + H_psi.t());
   }
   return -(dat.log_det_sum + sum_mp) + neg_o;
@@ -376,8 +380,8 @@ inline void louis_eval_outer_grad_range(const LouisQuadData& dat, int p_beg, int
 
     for (int idx_r = 0; idx_r < n_r; ++idx_r) {
       const int r = r0 + idx_r;
-      double eta_base = 0.0;
-      const double* xr = dat.X + static_cast<std::size_t>(r) * p_fix;
+      double eta_base = dat.offset[r];
+      const double* xr = p_fix > 0 ? (dat.X + static_cast<std::size_t>(r) * p_fix) : nullptr;
       for (int m = 0; m < p_fix; ++m) eta_base += xr[m] * beta[m];
       const int j = dat.lap_idx[r];
       const double cr = dat.lap_coef[r];
@@ -510,7 +514,7 @@ inline void louis_eval_outer_grad_range(const LouisQuadData& dat, int p_beg, int
       }
       ga.T_psi[j] -= (wjj * cr2 * cr) * sum_t2_psi + (2.0 * cr2) * sum_t4_psi;
 
-      const double* xr = dat.X + static_cast<std::size_t>(r) * p_fix;
+      const double* xr = p_fix > 0 ? (dat.X + static_cast<std::size_t>(r) * p_fix) : nullptr;
       double sum_l2 = 0.0;
       for (int t = 0; t < n_t; ++t) sum_l2 += pi[t] * l2r[t];
       for (int m = 0; m < p_fix; ++m) {
@@ -555,7 +559,7 @@ inline void louis_eval_outer_grad_range(const LouisQuadData& dat, int p_beg, int
 inline void louis_eval_outer_grad(const LouisQuadData& dat, const arma::vec& psi,
                                   const arma::mat& W,
                                   const double* beta, const double* s,
-                                  double mu_psi, double log_sig_psi, double log_sig_e,
+                                  const double* mu_psi, const double* log_sig_psi, double log_sig_e,
                                   int n_threads, LouisQuadResult& res) {
   const int N = dat.N;
   const int D = dat.D;
@@ -566,8 +570,6 @@ inline void louis_eval_outer_grad(const LouisQuadData& dat, const arma::vec& psi
   const bool has_sig_e = (fam == 2);
   const int P_tot = P_eta + (has_sig_e ? 1 : 0);
 
-  const double sig_psi = std::exp(log_sig_psi);
-  const double inv_var_psi = 1.0 / (sig_psi * sig_psi);
   const double sig_e = has_sig_e ? std::exp(log_sig_e) : 1.0;
   const double inv_var_e = has_sig_e ? 1.0 / (sig_e * sig_e) : 1.0;
 
@@ -607,22 +609,19 @@ inline void louis_eval_outer_grad(const LouisQuadData& dat, const arma::vec& psi
 
   arma::vec v = 0.5 * (W * T_psi);
   arma::vec gr_eta = dJ_dphi + 0.5 * T_phi - J_phi_psi * v;
-  res.gr_beta = gr_eta.head(p_fix);
-  res.gr_s = gr_eta.subvec(p_fix, p_fix + D - 1);
+  if (p_fix > 0) res.gr_beta = gr_eta.head(p_fix); else res.gr_beta.reset();
+  if (D > 0) res.gr_s = gr_eta.subvec(p_fix, p_fix + D - 1); else res.gr_s.reset();
   if (has_sig_e) res.gr_log_sig_e = gr_eta[P_eta];
 
-  double sum_diff = 0.0, sum_diff2 = 0.0, sum_v = 0.0, sum_diff_v = 0.0;
+  res.gr_mu_psi.set_size(k);
+  res.gr_log_sig_psi.set_size(k);
   for (int j = 0; j < k; ++j) {
-    const double diff = psi[j] - mu_psi;
-    sum_diff += diff;
-    sum_diff2 += diff * diff;
-    sum_v += v[j];
-    sum_diff_v += diff * v[j];
+    const double sp = std::exp(log_sig_psi[j]);
+    const double iv = 1.0 / (sp * sp);
+    const double diff = psi[j] - mu_psi[j];
+    res.gr_mu_psi[j] = (-diff + v[j]) * iv;
+    res.gr_log_sig_psi[j] = (1.0 - diff * diff * iv) - W_diag[j] * iv + 2.0 * diff * v[j] * iv;
   }
-  res.gr_mu_psi = -sum_diff * inv_var_psi + sum_v * inv_var_psi;
-  res.gr_log_sig_psi = (static_cast<double>(k) - sum_diff2 * inv_var_psi)
-                     - arma::accu(W_diag) * inv_var_psi
-                     + 2.0 * sum_diff_v * inv_var_psi;
 }
 
 }  // namespace detail
@@ -631,7 +630,7 @@ inline void louis_eval_outer_grad(const LouisQuadData& dat, const arma::vec& psi
 inline LouisQuadResult louis_quad_solve(const LouisQuadData& dat,
                                         const arma::vec& psi_init,
                                         const double* beta, const double* s,
-                                        double mu_psi, double log_sig_psi, double log_sig_e,
+                                        const double* mu_psi, const double* log_sig_psi, double log_sig_e,
                                         bool need_grad = true, bool need_pi = false,
                                         double inner_tol = 1e-9, int max_iter = 50,
                                         int n_threads = 1) {

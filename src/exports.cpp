@@ -151,7 +151,8 @@ Rcpp::NumericVector lj_pure(std::string what, Rcpp::NumericVector x, bool lower,
 }
 
 // Streaming 多維求積 + Louis Hessian + 融合內層 Newton + 精確伴隨外層梯度
-// 所有陣列皆零拷貝傳入（unit_ptr 與 lap_idx 為 0 起算，X/Z 為 row-major，U/base_pt 為 unit-major）
+// 所有陣列皆零拷貝傳入（unit_ptr 與 lap_idx 為 0 起算，X/Z 為 row-major，U/base_pt 為 unit-major；
+// mu_psi 與 log_sig_psi 可傳長度 1（所有 Laplace 元素共用）或長度 k（逐元素指定））
 // [[Rcpp::export]]
 Rcpp::List lj_louis_quad_eval(int N, int n_t, int D, int k, int p_fix, int family,
                               double log_det_sum,
@@ -167,14 +168,30 @@ Rcpp::List lj_louis_quad_eval(int N, int n_t, int D, int k, int p_fix, int famil
                               arma::vec psi_init,
                               Rcpp::NumericVector beta,
                               Rcpp::NumericVector s,
-                              double mu_psi,
-                              double log_sig_psi,
+                              Rcpp::NumericVector mu_psi,
+                              Rcpp::NumericVector log_sig_psi,
                               double log_sig_e = 0.0,
                               bool need_grad = true,
                               bool need_pi = false,
                               double inner_tol = 1e-9,
                               int max_iter = 50,
-                              int n_threads = 1) {
+                              int n_threads = 1,
+                              Rcpp::Nullable<Rcpp::NumericVector> offset = R_NilValue) {
+  std::vector<double> off_zero;
+  const double* off_ptr = nullptr;
+  if (offset.isNotNull()) {
+    Rcpp::NumericVector ov(offset);
+    off_ptr = ov.begin();
+  } else {
+    off_zero.assign(y.size(), 0.0);
+    off_ptr = off_zero.data();
+  }
+  std::vector<double> mu_vec(k), lsig_vec(k);
+  for (int j = 0; j < k; ++j) {
+    mu_vec[j] = mu_psi.size() == 1 ? mu_psi[0] : mu_psi[j];
+    lsig_vec[j] = log_sig_psi.size() == 1 ? log_sig_psi[0] : log_sig_psi[j];
+  }
+
   libjaba::LouisQuadData dat;
   dat.N = N;
   dat.n_t = n_t;
@@ -188,14 +205,15 @@ Rcpp::List lj_louis_quad_eval(int N, int n_t, int D, int k, int p_fix, int famil
   dat.lap_coef = lap_coef.begin();
   dat.y = y.begin();
   dat.y_const = y_const.begin();
-  dat.X = X.begin();
-  dat.Z = Z.begin();
+  dat.offset = off_ptr;
+  dat.X = p_fix > 0 ? X.begin() : nullptr;
+  dat.Z = D > 0 ? Z.begin() : nullptr;
   dat.U = U.begin();
   dat.base_pt = base_pt.begin();
 
   libjaba::LouisQuadResult res = libjaba::louis_quad_solve(
-    dat, psi_init, beta.begin(), s.begin(),
-    mu_psi, log_sig_psi, log_sig_e,
+    dat, psi_init, p_fix > 0 ? beta.begin() : nullptr, D > 0 ? s.begin() : nullptr,
+    mu_vec.data(), lsig_vec.data(), log_sig_e,
     need_grad, need_pi, inner_tol, max_iter, n_threads
   );
 
@@ -206,13 +224,16 @@ Rcpp::List lj_louis_quad_eval(int N, int n_t, int D, int k, int p_fix, int famil
     Rcpp::Named("log_det_h") = res.log_det_h,
     Rcpp::Named("g_max") = res.g_max,
     Rcpp::Named("iters") = res.iters,
-    Rcpp::Named("psi") = Rcpp::NumericVector(res.psi.begin(), res.psi.end())
+    Rcpp::Named("psi") = Rcpp::NumericVector(res.psi.begin(), res.psi.end()),
+    Rcpp::Named("H") = res.H
   );
   if (need_grad && res.ok) {
     out["gr_beta"] = Rcpp::NumericVector(res.gr_beta.begin(), res.gr_beta.end());
     out["gr_s"] = Rcpp::NumericVector(res.gr_s.begin(), res.gr_s.end());
-    out["gr_mu_psi"] = res.gr_mu_psi;
-    out["gr_log_sig_psi"] = res.gr_log_sig_psi;
+    out["gr_mu_psi_vec"] = Rcpp::NumericVector(res.gr_mu_psi.begin(), res.gr_mu_psi.end());
+    out["gr_log_sig_psi_vec"] = Rcpp::NumericVector(res.gr_log_sig_psi.begin(), res.gr_log_sig_psi.end());
+    out["gr_mu_psi"] = arma::accu(res.gr_mu_psi);
+    out["gr_log_sig_psi"] = arma::accu(res.gr_log_sig_psi);
     if (family == 2) out["gr_log_sig_e"] = res.gr_log_sig_e;
   }
   if (need_pi && res.ok) {
