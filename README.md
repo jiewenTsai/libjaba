@@ -1,5 +1,7 @@
 # libjaba
 
+這個套件還在開發中：介面可能再改，還沒有送 CRAN，也還沒有對應的論文。
+
 jaba 生態系共用的 C++ 核心，header-only。其他套件在 DESCRIPTION 寫 `LinkingTo: libjaba` 就能 include。
 
 | 標頭 | 內容 |
@@ -11,6 +13,15 @@ jaba 生態系共用的 C++ 核心，header-only。其他套件在 DESCRIPTION �
 | `libjaba/ordinal.hpp` | `ordinal_logp`：部分給分（PCM／GPCM／TPPCM）、累積 logit、累積 probit 的類別對數機率 |
 | `libjaba/esf.hpp` | `log_esf`、`log_esf_mul`、`cml_prepare`：對數尺度的初等對稱函數與 Rasch 家族條件概似 |
 | `libjaba/backend_r.hpp` | `RBackend`：用 R 的亂數與 Rmath |
+| `libjaba/backend_stream.hpp` | `StreamBackend`：每個執行緒一個 xoshiro256++ 狀態，結果只由種子與分批方式決定，和執行緒數無關 |
+| `libjaba/math_pure.hpp` | 純 C++ 的 `pnorm`、`qnorm`（不碰 R），給多緒的 worker 用 |
+| `libjaba/dist.hpp` | 常用分配的逐元素對數密度，給邊算線性預測式邊算概似的迴圈用 |
+| `libjaba/dual.hpp` | 堆疊上的前向微分雙數，`louis_block.hpp` 與 `schur_laplace.hpp` 用它算外層梯度 |
+| `libjaba/louis_quad.hpp` | 逐人多維求積加共用 Laplace 層：Louis Hessian、內層牛頓法、伴隨外層梯度（需要 Armadillo） |
+| `libjaba/louis_block.hpp` | 多區塊的同一種引擎：二元、計數、常態、部分給分與 GRM 的列，每個區塊最多 16 個元素（需要 Armadillo） |
+| `libjaba/schur_laplace.hpp` | 交叉隨機效果的 Laplace：兩組效果的 Hessian 用 Schur 補數解（需要 Armadillo） |
+
+`dual.hpp` 之前的標頭是套件 jaba 的 Gibbs 與 ECM 在用。最後三個引擎目前沒有別的套件呼叫，只有 libjaba 自己的測試在跑（透過 `lj_louis_quad_eval()`、`lj_louis_block_eval()`、`lj_schur_laplace_eval()`，測試檔是 `tests/testthat/test-louis-quad.R`、`test-louis-block.R`、`test-schur-laplace.R`）。它們是實驗性的，介面可能會改。
 
 核心標頭只依賴 C++ 標準函式庫。亂數與常態分配函數由後端以樣板參數傳入：
 

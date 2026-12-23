@@ -1,5 +1,5 @@
 Package: libjaba
-Title: Header-Only C++ Core Shared by the 'jaba' Packages
+Title: Header-Only C++ Core of the 'jaba' Package
 Version: 0.4.0
 Authors@R: c(
     person("Jie-Wen", "Tsai", role = c("aut", "cre", "cph"), email = "tsai.jiewen@gmail.com"),
