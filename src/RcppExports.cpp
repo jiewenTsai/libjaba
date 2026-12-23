@@ -199,6 +199,50 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// lj_louis_block_eval
+Rcpp::List lj_louis_block_eval(Rcpp::List spec, Rcpp::NumericVector U, Rcpp::NumericVector base_pt, double log_det_sum, Rcpp::NumericVector psi_init, Rcpp::NumericVector phi, Rcpp::NumericVector mu_psi, Rcpp::NumericVector log_sig_psi, bool need_grad, bool need_pi, double inner_tol, int max_iter, int n_threads);
+RcppExport SEXP _libjaba_lj_louis_block_eval(SEXP specSEXP, SEXP USEXP, SEXP base_ptSEXP, SEXP log_det_sumSEXP, SEXP psi_initSEXP, SEXP phiSEXP, SEXP mu_psiSEXP, SEXP log_sig_psiSEXP, SEXP need_gradSEXP, SEXP need_piSEXP, SEXP inner_tolSEXP, SEXP max_iterSEXP, SEXP n_threadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::List >::type spec(specSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type U(USEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type base_pt(base_ptSEXP);
+    Rcpp::traits::input_parameter< double >::type log_det_sum(log_det_sumSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type psi_init(psi_initSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type mu_psi(mu_psiSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type log_sig_psi(log_sig_psiSEXP);
+    Rcpp::traits::input_parameter< bool >::type need_grad(need_gradSEXP);
+    Rcpp::traits::input_parameter< bool >::type need_pi(need_piSEXP);
+    Rcpp::traits::input_parameter< double >::type inner_tol(inner_tolSEXP);
+    Rcpp::traits::input_parameter< int >::type max_iter(max_iterSEXP);
+    Rcpp::traits::input_parameter< int >::type n_threads(n_threadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(lj_louis_block_eval(spec, U, base_pt, log_det_sum, psi_init, phi, mu_psi, log_sig_psi, need_grad, need_pi, inner_tol, max_iter, n_threads));
+    return rcpp_result_gen;
+END_RCPP
+}
+// lj_schur_laplace_eval
+Rcpp::List lj_schur_laplace_eval(Rcpp::List spec, Rcpp::NumericVector u1_init, Rcpp::NumericVector u2_init, Rcpp::NumericVector phi, Rcpp::NumericVector mu1, Rcpp::NumericVector log_sig1, Rcpp::NumericVector mu2, Rcpp::NumericVector log_sig2, bool need_grad, double inner_tol, int max_iter);
+RcppExport SEXP _libjaba_lj_schur_laplace_eval(SEXP specSEXP, SEXP u1_initSEXP, SEXP u2_initSEXP, SEXP phiSEXP, SEXP mu1SEXP, SEXP log_sig1SEXP, SEXP mu2SEXP, SEXP log_sig2SEXP, SEXP need_gradSEXP, SEXP inner_tolSEXP, SEXP max_iterSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::List >::type spec(specSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type u1_init(u1_initSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type u2_init(u2_initSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type mu1(mu1SEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type log_sig1(log_sig1SEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type mu2(mu2SEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type log_sig2(log_sig2SEXP);
+    Rcpp::traits::input_parameter< bool >::type need_grad(need_gradSEXP);
+    Rcpp::traits::input_parameter< double >::type inner_tol(inner_tolSEXP);
+    Rcpp::traits::input_parameter< int >::type max_iter(max_iterSEXP);
+    rcpp_result_gen = Rcpp::wrap(lj_schur_laplace_eval(spec, u1_init, u2_init, phi, mu1, log_sig1, mu2, log_sig2, need_grad, inner_tol, max_iter));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_libjaba_lj_rpg", (DL_FUNC) &_libjaba_lj_rpg, 2},
@@ -213,6 +257,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_libjaba_lj_stream_draw", (DL_FUNC) &_libjaba_lj_stream_draw, 6},
     {"_libjaba_lj_pure", (DL_FUNC) &_libjaba_lj_pure, 4},
     {"_libjaba_lj_louis_quad_eval", (DL_FUNC) &_libjaba_lj_louis_quad_eval, 28},
+    {"_libjaba_lj_louis_block_eval", (DL_FUNC) &_libjaba_lj_louis_block_eval, 13},
+    {"_libjaba_lj_schur_laplace_eval", (DL_FUNC) &_libjaba_lj_schur_laplace_eval, 11},
     {NULL, NULL, 0}
 };
 

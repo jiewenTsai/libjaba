@@ -5,6 +5,8 @@
 #include <libjaba/backend_r.hpp>
 #include <libjaba/mvn.hpp>
 #include <libjaba/louis_quad.hpp>
+#include <libjaba/louis_block.hpp>
+#include <libjaba/schur_laplace.hpp>
 
 using B = libjaba::RBackend;
 
@@ -238,6 +240,254 @@ Rcpp::List lj_louis_quad_eval(int N, int n_t, int D, int k, int p_fix, int famil
   }
   if (need_pi && res.ok) {
     out["pi"] = res.pi_mat;
+  }
+  return out;
+}
+
+// 通用多區塊 / 多類別 / 雙線性 streaming Louis 引擎（TPPCM / GPCM / PCM / GRM / 2PL / partly-data sr）
+// [[Rcpp::export]]
+Rcpp::List lj_louis_block_eval(Rcpp::List spec,
+                               Rcpp::NumericVector U,
+                               Rcpp::NumericVector base_pt,
+                               double log_det_sum,
+                               Rcpp::NumericVector psi_init,
+                               Rcpp::NumericVector phi,
+                               Rcpp::NumericVector mu_psi,
+                               Rcpp::NumericVector log_sig_psi,
+                               bool need_grad = true,
+                               bool need_pi = false,
+                               double inner_tol = 1e-9,
+                               int max_iter = 60,
+                               int n_threads = 1) {
+  Rcpp::IntegerVector blk_ptr = spec["blk_ptr"];
+  Rcpp::IntegerVector blk_psi_idx = spec["blk_psi_idx"];
+  Rcpp::IntegerVector unit_ptr = spec["unit_ptr"];
+  Rcpp::IntegerVector row_blk = spec["row_blk"];
+  Rcpp::NumericVector y = spec["y"];
+  Rcpp::NumericVector y_const = spec["y_const"];
+  Rcpp::NumericVector offset = spec["offset"];
+  Rcpp::NumericVector theta_const = spec["theta_const"];
+  Rcpp::IntegerVector fix_ptr = spec["fix_ptr"];
+  Rcpp::IntegerVector fix_phi = spec["fix_phi"];
+  Rcpp::NumericVector fix_val = spec["fix_val"];
+  Rcpp::NumericVector Z = spec["Z"];
+  Rcpp::IntegerVector s_phi_idx = spec["s_phi_idx"];
+
+  Rcpp::IntegerVector disc_kind, disc_idx, lin_ptr, lin_slot, lin_scaled;
+  Rcpp::NumericVector disc_val, lin_coef;
+  if (spec.containsElementNamed("disc_kind") && !Rf_isNull(spec["disc_kind"])) {
+    disc_kind = spec["disc_kind"];
+    disc_idx = spec["disc_idx"];
+    disc_val = spec["disc_val"];
+  }
+  if (spec.containsElementNamed("lin_ptr") && !Rf_isNull(spec["lin_ptr"])) {
+    lin_ptr = spec["lin_ptr"];
+    lin_slot = spec["lin_slot"];
+    lin_coef = spec["lin_coef"];
+    if (spec.containsElementNamed("lin_scaled") && !Rf_isNull(spec["lin_scaled"])) {
+      lin_scaled = spec["lin_scaled"];
+    }
+  }
+
+  Rcpp::IntegerVector cut_kind, cut_idx, sdisc_kind, sdisc_idx;
+  Rcpp::NumericVector cut_val, sdisc_val;
+  if (spec.containsElementNamed("cut_kind") && !Rf_isNull(spec["cut_kind"])) {
+    cut_kind = spec["cut_kind"];
+    cut_idx = spec["cut_idx"];
+    cut_val = spec["cut_val"];
+  }
+  if (spec.containsElementNamed("sdisc_kind") && !Rf_isNull(spec["sdisc_kind"])) {
+    sdisc_kind = spec["sdisc_kind"];
+    sdisc_idx = spec["sdisc_idx"];
+    sdisc_val = spec["sdisc_val"];
+  }
+
+  const int k = Rcpp::as<int>(spec["k"]);
+  std::vector<double> mu_vec(k), lsig_vec(k);
+  for (int j = 0; j < k; ++j) {
+    mu_vec[j] = mu_psi.size() == 1 ? mu_psi[0] : mu_psi[j];
+    lsig_vec[j] = log_sig_psi.size() == 1 ? log_sig_psi[0] : log_sig_psi[j];
+  }
+
+  libjaba::LouisBlockData dat;
+  dat.N = Rcpp::as<int>(spec["N"]);
+  dat.n_t = Rcpp::as<int>(spec["n_t"]);
+  dat.D = Rcpp::as<int>(spec["D"]);
+  dat.k = k;
+  dat.n_blk = Rcpp::as<int>(spec["n_blk"]);
+  dat.p_phi = phi.size();
+  dat.M_in = Rcpp::as<int>(spec["M_in"]);
+  dat.M_out = Rcpp::as<int>(spec["M_out"]);
+  dat.fam_type = Rcpp::as<int>(spec["fam_type"]);
+  dat.sub_fam = Rcpp::as<int>(spec["sub_fam"]);
+  dat.sig_e_phi = spec.containsElementNamed("sig_e_phi") ? Rcpp::as<int>(spec["sig_e_phi"]) : -1;
+  dat.sig_e_const = spec.containsElementNamed("sig_e_const") ? Rcpp::as<double>(spec["sig_e_const"]) : 1.0;
+  dat.log_det_sum = log_det_sum;
+  dat.const_ll = spec.containsElementNamed("const_ll") ? Rcpp::as<double>(spec["const_ll"]) : 0.0;
+
+  dat.blk_ptr = blk_ptr.begin();
+  dat.blk_psi_idx = blk_psi_idx.begin();
+  dat.unit_ptr = unit_ptr.begin();
+  dat.row_blk = row_blk.begin();
+  dat.y = y.begin();
+  dat.y_const = y_const.begin();
+  dat.offset = offset.begin();
+  dat.theta_const = theta_const.begin();
+  dat.fix_ptr = fix_ptr.size() > 0 ? fix_ptr.begin() : nullptr;
+  dat.fix_phi = fix_phi.size() > 0 ? fix_phi.begin() : nullptr;
+  dat.fix_val = fix_val.size() > 0 ? fix_val.begin() : nullptr;
+  dat.Z = dat.D > 0 ? Z.begin() : nullptr;
+  dat.s_phi_idx = dat.D > 0 ? s_phi_idx.begin() : nullptr;
+  dat.U = U.begin();
+  dat.base_pt = base_pt.begin();
+
+  dat.disc_kind = disc_kind.size() > 0 ? disc_kind.begin() : nullptr;
+  dat.disc_idx = disc_idx.size() > 0 ? disc_idx.begin() : nullptr;
+  dat.disc_val = disc_val.size() > 0 ? disc_val.begin() : nullptr;
+  dat.lin_ptr = lin_ptr.size() > 0 ? lin_ptr.begin() : nullptr;
+  dat.lin_slot = lin_slot.size() > 0 ? lin_slot.begin() : nullptr;
+  dat.lin_coef = lin_coef.size() > 0 ? lin_coef.begin() : nullptr;
+  dat.lin_scaled = lin_scaled.size() > 0 ? lin_scaled.begin() : nullptr;
+
+  dat.cut_kind = cut_kind.size() > 0 ? cut_kind.begin() : nullptr;
+  dat.cut_idx = cut_idx.size() > 0 ? cut_idx.begin() : nullptr;
+  dat.cut_val = cut_val.size() > 0 ? cut_val.begin() : nullptr;
+  dat.sdisc_kind = sdisc_kind.size() > 0 ? sdisc_kind.begin() : nullptr;
+  dat.sdisc_idx = sdisc_idx.size() > 0 ? sdisc_idx.begin() : nullptr;
+  dat.sdisc_val = sdisc_val.size() > 0 ? sdisc_val.begin() : nullptr;
+
+  libjaba::LouisBlockResult res = libjaba::louis_block_solve(
+    dat, psi_init.begin(), phi.size() > 0 ? phi.begin() : nullptr,
+    mu_vec.data(), lsig_vec.data(),
+    need_grad, need_pi, inner_tol, max_iter, n_threads
+  );
+
+  Rcpp::List out = Rcpp::List::create(
+    Rcpp::Named("ok") = res.ok,
+    Rcpp::Named("fn") = res.fn,
+    Rcpp::Named("j_val") = res.j_val,
+    Rcpp::Named("log_det_h") = res.log_det_h,
+    Rcpp::Named("iters") = res.iters,
+    Rcpp::Named("psi") = Rcpp::NumericVector(res.psi.begin(), res.psi.end()),
+    Rcpp::Named("H") = res.H
+  );
+  if (need_grad && res.ok) {
+    out["gr_phi"] = Rcpp::NumericVector(res.gr_phi.begin(), res.gr_phi.end());
+    out["gr_mu_psi_vec"] = Rcpp::NumericVector(res.gr_mu_psi.begin(), res.gr_mu_psi.end());
+    out["gr_log_sig_psi_vec"] = Rcpp::NumericVector(res.gr_log_sig_psi.begin(), res.gr_log_sig_psi.end());
+  }
+  if (need_pi && res.ok) {
+    out["pi"] = res.pi;
+  }
+  return out;
+}
+
+// 純 Laplace 單／雙區塊二部圖 Schur 補數引擎（CCREM 等 laplace() + laplace() 模式）
+// [[Rcpp::export]]
+Rcpp::List lj_schur_laplace_eval(Rcpp::List spec,
+                                 Rcpp::NumericVector u1_init,
+                                 Rcpp::NumericVector u2_init,
+                                 Rcpp::NumericVector phi,
+                                 Rcpp::NumericVector mu1,
+                                 Rcpp::NumericVector log_sig1,
+                                 Rcpp::NumericVector mu2,
+                                 Rcpp::NumericVector log_sig2,
+                                 bool need_grad = true,
+                                 double inner_tol = 1e-9,
+                                 int max_iter = 60) {
+  Rcpp::IntegerVector u1_idx = spec["u1_idx"];
+  Rcpp::NumericVector u1_coef = spec["u1_coef"];
+  Rcpp::IntegerVector u2_idx = spec["u2_idx"];
+  Rcpp::NumericVector u2_coef = spec["u2_coef"];
+  Rcpp::NumericVector y = spec["y"];
+  Rcpp::NumericVector y_const = spec["y_const"];
+  Rcpp::NumericVector offset = spec["offset"];
+  Rcpp::IntegerVector fix_ptr = spec["fix_ptr"];
+  Rcpp::IntegerVector fix_phi = spec["fix_phi"];
+  Rcpp::NumericVector fix_val = spec["fix_val"];
+
+  Rcpp::IntegerVector disc_kind, disc_idx, cut_kind, cut_idx, sdisc_kind, sdisc_idx;
+  Rcpp::NumericVector disc_val, cut_val, sdisc_val;
+  if (spec.containsElementNamed("disc_kind") && !Rf_isNull(spec["disc_kind"])) {
+    disc_kind = spec["disc_kind"];
+    disc_idx = spec["disc_idx"];
+    disc_val = spec["disc_val"];
+  }
+  if (spec.containsElementNamed("cut_kind") && !Rf_isNull(spec["cut_kind"])) {
+    cut_kind = spec["cut_kind"];
+    cut_idx = spec["cut_idx"];
+    cut_val = spec["cut_val"];
+  }
+  if (spec.containsElementNamed("sdisc_kind") && !Rf_isNull(spec["sdisc_kind"])) {
+    sdisc_kind = spec["sdisc_kind"];
+    sdisc_idx = spec["sdisc_idx"];
+    sdisc_val = spec["sdisc_val"];
+  }
+
+  const int P = Rcpp::as<int>(spec["P"]);
+  const int I = Rcpp::as<int>(spec["I"]);
+  std::vector<double> m1(P), ls1(P), m2(I), ls2(I);
+  for (int p = 0; p < P; ++p) {
+    m1[p] = mu1.size() == 1 ? mu1[0] : mu1[p];
+    ls1[p] = log_sig1.size() == 1 ? log_sig1[0] : log_sig1[p];
+  }
+  for (int i = 0; i < I; ++i) {
+    m2[i] = mu2.size() == 1 ? mu2[0] : mu2[i];
+    ls2[i] = log_sig2.size() == 1 ? log_sig2[0] : log_sig2[i];
+  }
+
+  libjaba::SchurLaplaceData dat;
+  dat.P = P;
+  dat.I = I;
+  dat.M = Rcpp::as<int>(spec["M"]);
+  dat.p_phi = phi.size();
+  dat.fam_type = Rcpp::as<int>(spec["fam_type"]);
+  dat.sub_fam = Rcpp::as<int>(spec["sub_fam"]);
+  dat.sig_e_phi = spec.containsElementNamed("sig_e_phi") ? Rcpp::as<int>(spec["sig_e_phi"]) : -1;
+  dat.sig_e_const = spec.containsElementNamed("sig_e_const") ? Rcpp::as<double>(spec["sig_e_const"]) : 1.0;
+
+  dat.u1_idx = u1_idx.begin();
+  dat.u1_coef = u1_coef.begin();
+  dat.u2_idx = u2_idx.begin();
+  dat.u2_coef = u2_coef.begin();
+  dat.y = y.begin();
+  dat.y_const = y_const.begin();
+  dat.offset = offset.begin();
+  dat.fix_ptr = fix_ptr.size() > 0 ? fix_ptr.begin() : nullptr;
+  dat.fix_phi = fix_phi.size() > 0 ? fix_phi.begin() : nullptr;
+  dat.fix_val = fix_val.size() > 0 ? fix_val.begin() : nullptr;
+  dat.disc_kind = disc_kind.size() > 0 ? disc_kind.begin() : nullptr;
+  dat.disc_idx = disc_idx.size() > 0 ? disc_idx.begin() : nullptr;
+  dat.disc_val = disc_val.size() > 0 ? disc_val.begin() : nullptr;
+  dat.cut_kind = cut_kind.size() > 0 ? cut_kind.begin() : nullptr;
+  dat.cut_idx = cut_idx.size() > 0 ? cut_idx.begin() : nullptr;
+  dat.cut_val = cut_val.size() > 0 ? cut_val.begin() : nullptr;
+  dat.sdisc_kind = sdisc_kind.size() > 0 ? sdisc_kind.begin() : nullptr;
+  dat.sdisc_idx = sdisc_idx.size() > 0 ? sdisc_idx.begin() : nullptr;
+  dat.sdisc_val = sdisc_val.size() > 0 ? sdisc_val.begin() : nullptr;
+
+  libjaba::SchurLaplaceResult res = libjaba::schur_laplace_solve(
+    dat, u1_init.begin(), I > 0 ? u2_init.begin() : nullptr,
+    phi.size() > 0 ? phi.begin() : nullptr,
+    m1.data(), ls1.data(), I > 0 ? m2.data() : nullptr, I > 0 ? ls2.data() : nullptr,
+    need_grad, inner_tol, max_iter
+  );
+
+  Rcpp::List out = Rcpp::List::create(
+    Rcpp::Named("ok") = res.ok,
+    Rcpp::Named("fn") = res.fn,
+    Rcpp::Named("f_val") = res.f_val,
+    Rcpp::Named("log_det_h") = res.log_det_h,
+    Rcpp::Named("iters") = res.iters,
+    Rcpp::Named("u1") = Rcpp::NumericVector(res.u1.begin(), res.u1.end()),
+    Rcpp::Named("u2") = Rcpp::NumericVector(res.u2.begin(), res.u2.end())
+  );
+  if (need_grad && res.ok) {
+    out["gr_phi"] = Rcpp::NumericVector(res.gr_phi.begin(), res.gr_phi.end());
+    out["gr_mu1"] = Rcpp::NumericVector(res.gr_mu1.begin(), res.gr_mu1.end());
+    out["gr_ls1"] = Rcpp::NumericVector(res.gr_ls1.begin(), res.gr_ls1.end());
+    out["gr_mu2"] = Rcpp::NumericVector(res.gr_mu2.begin(), res.gr_mu2.end());
+    out["gr_ls2"] = Rcpp::NumericVector(res.gr_ls2.begin(), res.gr_ls2.end());
   }
   return out;
 }

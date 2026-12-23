@@ -49,3 +49,11 @@ lj_louis_quad_eval <- function(N, n_t, D, k, p_fix, family, log_det_sum, unit_pt
     .Call(`_libjaba_lj_louis_quad_eval`, N, n_t, D, k, p_fix, family, log_det_sum, unit_ptr, lap_idx, lap_coef, y, y_const, X, Z, U, base_pt, psi_init, beta, s, mu_psi, log_sig_psi, log_sig_e, need_grad, need_pi, inner_tol, max_iter, n_threads, offset)
 }
 
+lj_louis_block_eval <- function(spec, U, base_pt, log_det_sum, psi_init, phi, mu_psi, log_sig_psi, need_grad = TRUE, need_pi = FALSE, inner_tol = 1e-9, max_iter = 60L, n_threads = 1L) {
+    .Call(`_libjaba_lj_louis_block_eval`, spec, U, base_pt, log_det_sum, psi_init, phi, mu_psi, log_sig_psi, need_grad, need_pi, inner_tol, max_iter, n_threads)
+}
+
+lj_schur_laplace_eval <- function(spec, u1_init, u2_init, phi, mu1, log_sig1, mu2, log_sig2, need_grad = TRUE, inner_tol = 1e-9, max_iter = 60L) {
+    .Call(`_libjaba_lj_schur_laplace_eval`, spec, u1_init, u2_init, phi, mu1, log_sig1, mu2, log_sig2, need_grad, inner_tol, max_iter)
+}
+
