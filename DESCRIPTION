@@ -1,7 +1,15 @@
 Package: libjaba
-Title: Header-Only C++ Core Shared by the 'jaba' Packages
+Title: Header-Only C++ Core of the 'jaba' Package
 Version: 0.4.0
-Authors@R: person("Jie-Wen", "Tsai", role = c("aut", "cre"), email = "jiewen.tsai@example.org")
+Authors@R: c(
+    person("Jie-Wen", "Tsai", role = c("aut", "cre", "cph"), email = "tsai.jiewen@gmail.com"),
+    person("R Core Team", role = "cph", comment = "pnorm and qnorm, ported from R's nmath"),
+    person("Ross", "Ihaka", role = "cph", comment = "pnorm and qnorm, ported from R's nmath"),
+    person("Iván", "Gutiérrez", role = "cph", comment = "Polya-Gamma sampler, translated from PolyaGammaSamplers.jl"),
+    person("Nicholas G.", "Polson", role = "cph", comment = "Polya-Gamma sampler, after BayesLogit"),
+    person("James G.", "Scott", role = "cph", comment = "Polya-Gamma sampler, after BayesLogit"),
+    person("Jesse", "Windle", role = "cph", comment = "Polya-Gamma sampler, after BayesLogit"))
+Copyright: See the file inst/COPYRIGHTS for the work of other authors that libjaba adapts.
 Description: Header-only C++ library for the 'jaba' ecosystem: Polya-Gamma,
     truncated normal, inverse Gaussian and inverse gamma samplers, the
     multivariate normal draw from a precision matrix, category log
