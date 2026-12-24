@@ -5,7 +5,7 @@ Authors@R: c(
     person("Jie-Wen", "Tsai", role = c("aut", "cre", "cph"), email = "tsai.jiewen@gmail.com"),
     person("R Core Team", role = "cph", comment = "pnorm and qnorm, ported from R's nmath"),
     person("Ross", "Ihaka", role = "cph", comment = "pnorm and qnorm, ported from R's nmath"),
-    person("Iván", "Gutiérrez", role = "cph", comment = "Polya-Gamma sampler, translated from PolyaGammaSamplers.jl"),
+    person("Iv\u00e1n", "Guti\u00e9rrez", role = "cph", comment = "Polya-Gamma sampler, translated from PolyaGammaSamplers.jl"),
     person("Nicholas G.", "Polson", role = "cph", comment = "Polya-Gamma sampler, after BayesLogit"),
     person("James G.", "Scott", role = "cph", comment = "Polya-Gamma sampler, after BayesLogit"),
     person("Jesse", "Windle", role = "cph", comment = "Polya-Gamma sampler, after BayesLogit"))
