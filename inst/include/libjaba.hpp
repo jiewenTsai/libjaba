@@ -4,7 +4,7 @@
 #ifndef LIBJABA_HPP
 #define LIBJABA_HPP
 
-#define LIBJABA_VERSION "0.3.0"
+#define LIBJABA_VERSION "0.4.0"
 
 #include "libjaba/math.hpp"
 #include "libjaba/rng.hpp"
